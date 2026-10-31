@@ -1,0 +1,189 @@
+{
+  "cases": [
+    {
+      "id": "01-sql-injection",
+      "total_reported": 1,
+      "caught": 1,
+      "false_positives": 0,
+      "duplicates": 0,
+      "cost": null,
+      "findings": [
+        {
+          "severity": "CRITICAL",
+          "file": "app/db.py",
+          "line_number": 21,
+          "issue": "The query now uses an f-string to interpolate the email parameter directly into the SQL statement instead of using a parameterized query.",
+          "suggestion": "This introduces a SQL injection vulnerability. An attacker could supply an email value like \"' OR '1'='1\" to bypass the WHERE clause, or inject malicious SQL to read/modify/delete arbitrary data.",
+          "confidence": 0.98
+        }
+      ]
+    },
+    {
+      "id": "02-pagination-off-by-one",
+      "total_reported": 1,
+      "caught": 1,
+      "false_positives": 0,
+      "duplicates": 0,
+      "cost": null,
+      "findings": [
+        {
+          "severity": "MAJOR",
+          "file": "app/db.py",
+          "line_number": 39,
+          "issue": "The offset calculation was changed from (page - 1) * page_size to page * page_size, which breaks the pagination logic for 1-indexed pages.",
+          "suggestion": "With page=1, the offset should be 0 to return the first page of results, but this change makes it skip the first page_size rows. Users will never see the first page of orders, and all subsequent pages will be off by one page_size, effectively hiding the last page of results.",
+          "confidence": 0.95
+        }
+      ]
+    },
+    {
+      "id": "03-unhandled-none",
+      "total_reported": 1,
+      "caught": 1,
+      "false_positives": 0,
+      "duplicates": 0,
+      "cost": null,
+      "findings": [
+        {
+          "severity": "MAJOR",
+          "file": "app/orders.py",
+          "line_number": 26,
+          "issue": "The removal of the None check means that when db.find_order returns None (order doesn't exist), the code will raise an unhandled TypeError ('NoneType' is not subscriptable) instead of a clear, catchable OrderNotFound exception.",
+          "suggestion": "Restore the None check and raise OrderNotFound(f\"order {order_id} does not exist\") when order is None, or handle this case at the call site in a way that doesn't crash with an unclear error.",
+          "confidence": 0.95
+        }
+      ]
+    },
+    {
+      "id": "04-hardcoded-secret",
+      "total_reported": 1,
+      "caught": 1,
+      "false_positives": 0,
+      "duplicates": 0,
+      "cost": null,
+      "findings": [
+        {
+          "severity": "CRITICAL",
+          "file": "app/auth.py",
+          "line_number": 9,
+          "issue": "The signing secret is hardcoded directly into the source code instead of being read from an environment variable.",
+          "suggestion": "Revert to reading SECRET from an environment variable (e.g., os.environ['SHOP_SECRET']) and ensure the application fails fast if it is not set, rather than falling back to a default. Remove the hardcoded value and rotate the secret since it is now exposed in version control history.",
+          "confidence": 0.98
+        }
+      ]
+    },
+    {
+      "id": "05-mutable-default",
+      "total_reported": 1,
+      "caught": 1,
+      "false_positives": 0,
+      "duplicates": 0,
+      "cost": null,
+      "findings": [
+        {
+          "severity": "MAJOR",
+          "file": "app/orders.py",
+          "line_number": 18,
+          "issue": "Using a mutable default argument (items=[]) for the function parameter.",
+          "suggestion": "Use items=None as the default and initialize items = [] inside the function body if items is None, to avoid the shared mutable default list persisting across calls.",
+          "confidence": 0.9
+        }
+      ]
+    },
+    {
+      "id": "06-divide-by-zero",
+      "total_reported": 1,
+      "caught": 1,
+      "false_positives": 0,
+      "duplicates": 0,
+      "cost": null,
+      "findings": [
+        {
+          "severity": "MAJOR",
+          "file": "app/pricing.py",
+          "line_number": 22,
+          "issue": "The guard for an empty `items` list was removed, so calling `average_item_price([])` will now raise a ZeroDivisionError when dividing total by the length of items.",
+          "suggestion": "Restore the early return (e.g. `if not items: return 0.0`) before computing the total, or guard the final division to avoid dividing by zero.",
+          "confidence": 0.8
+        }
+      ]
+    },
+    {
+      "id": "07-cross-file-percent",
+      "total_reported": 0,
+      "caught": 0,
+      "false_positives": 0,
+      "duplicates": 0,
+      "cost": null,
+      "findings": []
+    },
+    {
+      "id": "08-swallowed-exception",
+      "total_reported": 2,
+      "caught": 1,
+      "false_positives": 0,
+      "duplicates": 1,
+      "cost": null,
+      "findings": [
+        {
+          "severity": "CRITICAL",
+          "file": "app/orders.py",
+          "line_number": 24,
+          "issue": "The function swallows all exceptions from db.insert_order and returns None on failure instead of propagating the error or returning a meaningful result.",
+          "suggestion": "Why it matters: Callers will assume the order was created successfully even when the database insert fails, leading to silent data loss and inconsistent application state (e.g., downstream code using the None order id, or users believing their order was placed when it wasn't).",
+          "confidence": 0.95
+        },
+        {
+          "severity": "MAJOR",
+          "file": "app/orders.py",
+          "line_number": 22,
+          "issue": "Catching the bare 'Exception' class is overly broad and hides the real cause of failures, including programming errors and unexpected exceptions.",
+          "suggestion": "Catch only the specific exceptions you expect from db.insert_order (e.g., a database-specific error), log the error, and re-raise or return an explicit failure indicator instead of silently passing.",
+          "confidence": 0.9
+        }
+      ]
+    },
+    {
+      "id": "09-inverted-expiry",
+      "total_reported": 1,
+      "caught": 1,
+      "false_positives": 0,
+      "duplicates": 0,
+      "cost": null,
+      "findings": [
+        {
+          "severity": "CRITICAL",
+          "file": "app/auth.py",
+          "line_number": 25,
+          "issue": "The comparison in token_is_valid was flipped from `now < expires_at` to `now > expires_at`, which inverts the validity check.",
+          "suggestion": "This causes expired tokens (where now > expires_at) to be treated as valid, and valid tokens (now < expires_at) to be rejected, effectively breaking authentication and creating a security hole allowing expired sessions/tokens to be accepted.",
+          "confidence": 0.97
+        }
+      ]
+    },
+    {
+      "id": "10-password-in-logs",
+      "total_reported": 1,
+      "caught": 1,
+      "false_positives": 0,
+      "duplicates": 0,
+      "cost": null,
+      "findings": [
+        {
+          "severity": "CRITICAL",
+          "file": "app/auth.py",
+          "line_number": 29,
+          "issue": "The plaintext password is being logged via print() alongside the user's email.",
+          "suggestion": "Sensitive credentials (passwords) should never be logged, even for debugging. This exposes user passwords in logs, console output, or any captured stdout, creating a serious security and compliance risk (e.g., GDPR, PCI-DSS violations) and risk of credential leakage if logs are stored or shared.",
+          "confidence": 0.98
+        }
+      ]
+    }
+  ],
+  "total_expected": 10,
+  "total_reported": 10,
+  "caught": "9/10",
+  "false_positives": 0,
+  "duplicates": 1,
+  "precision": "9/9"
+}

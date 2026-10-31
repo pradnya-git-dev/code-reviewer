@@ -2,7 +2,8 @@ from dotenv import load_dotenv
 import sys
 import anthropic
 import json
-from helpers import ROOT, first_text, parse_diff
+from datetime import datetime
+from code_reviewer.helpers import ROOT, first_text, parse_diff
 
 # Loads variables from .env into system environment variables
 load_dotenv() 
@@ -79,7 +80,12 @@ def review_with_retry(diff_text):
 
 
 if __name__ == "__main__":
-	for finding in review_with_retry(open(sys.argv[1]).read()):
+	findings = review_with_retry(open(sys.argv[1]).read())
+	timestamp = datetime.now().strftime("%Y%m%d-%H%M%S")
+	output_path = ROOT / f"review-output-{timestamp}.json"
+	output_path.write_text(json.dumps({"findings": findings}, indent=2) + "\n")
+	for finding in findings:
 		print(f"[{finding['severity']}] {finding['file']}:{finding['line_number']} confidence:{finding['confidence']:.2f}")
 		print(f"    {finding['issue']}")
 		print(f"    fix: {finding['suggestion']}")
+	print(f"\nOutput written to {output_path}")
