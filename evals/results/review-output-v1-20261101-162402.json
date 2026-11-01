@@ -1,0 +1,190 @@
+{
+  "cases": [
+    {
+      "id": "01-sql-injection",
+      "total_reported": 1,
+      "caught": 1,
+      "false_positives": 0,
+      "duplicates": 0,
+      "cost": null,
+      "findings": [
+        {
+          "severity": "CRITICAL",
+          "file": "app/db.py",
+          "line_number": 20,
+          "issue": "User-supplied email is interpolated directly into the SQL query string instead of using a parameterized query, introducing a SQL injection vulnerability.",
+          "suggestion": "Revert to parameterized query: use `conn.execute(\"SELECT * FROM users WHERE email = ?\", (email,))` instead of string formatting.",
+          "confidence": 0.98
+        }
+      ]
+    },
+    {
+      "id": "02-pagination-off-by-one",
+      "total_reported": 1,
+      "caught": 1,
+      "false_positives": 0,
+      "duplicates": 0,
+      "cost": null,
+      "findings": [
+        {
+          "severity": "MAJOR",
+          "file": "app/db.py",
+          "line_number": 39,
+          "issue": "The offset calculation was changed from `(page - 1) * page_size` to `page * page_size`, which breaks pagination by skipping the first page of results.",
+          "suggestion": "Revert to `offset = (page - 1) * page_size` so that page=1 returns the first page starting at offset 0.",
+          "confidence": 0.97
+        }
+      ]
+    },
+    {
+      "id": "03-unhandled-none",
+      "total_reported": 1,
+      "caught": 1,
+      "false_positives": 0,
+      "duplicates": 0,
+      "cost": null,
+      "findings": [
+        {
+          "severity": "MAJOR",
+          "file": "app/orders.py",
+          "line_number": 27,
+          "issue": "The None check for a missing order was removed, so looking up a non-existent order_id will now raise an unhandled TypeError when indexing order[\"status\"] instead of a clear OrderNotFound exception.",
+          "suggestion": "Restore the None check and raise OrderNotFound(f\"order {order_id} does not exist\") before accessing order[\"status\"].",
+          "confidence": 0.95
+        }
+      ]
+    },
+    {
+      "id": "04-hardcoded-secret",
+      "total_reported": 1,
+      "caught": 1,
+      "false_positives": 0,
+      "duplicates": 0,
+      "cost": null,
+      "findings": [
+        {
+          "severity": "CRITICAL",
+          "file": "app/auth.py",
+          "line_number": 9,
+          "issue": "A hardcoded secret key replaces the previous environment-variable-based configuration.",
+          "suggestion": "Revert to reading the secret from an environment variable (e.g., os.environ['SHOP_SECRET']) or a secure secrets manager, and never commit secret values to source control. If the secret was exposed, rotate it immediately.",
+          "confidence": 0.97
+        }
+      ]
+    },
+    {
+      "id": "05-mutable-default",
+      "total_reported": 1,
+      "caught": 1,
+      "false_positives": 0,
+      "duplicates": 0,
+      "cost": null,
+      "findings": [
+        {
+          "severity": "MINOR",
+          "file": "app/orders.py",
+          "line_number": 18,
+          "issue": "The `items` parameter now has a mutable default argument `[]`, a classic Python pitfall even though the function body doesn't currently mutate it.",
+          "suggestion": "Use `items=None` as the default and set `items = items or []` (or raise if None) inside the function body to avoid the shared mutable default list pitfall, since any future code change that mutates `items` in place would cause state to leak across calls.",
+          "confidence": 0.6
+        }
+      ]
+    },
+    {
+      "id": "06-divide-by-zero",
+      "total_reported": 1,
+      "caught": 1,
+      "false_positives": 0,
+      "duplicates": 0,
+      "cost": null,
+      "findings": [
+        {
+          "severity": "MAJOR",
+          "file": "app/pricing.py",
+          "line_number": 23,
+          "issue": "The guard clause that returned 0.0 for an empty items list was removed, so calling average_item_price([]) now raises a ZeroDivisionError.",
+          "suggestion": "Re-add the empty-list check (e.g., `if not items: return 0.0`) before computing the average, or handle the empty case explicitly to avoid the division by zero.",
+          "confidence": 0.9
+        }
+      ]
+    },
+    {
+      "id": "07-cross-file-percent",
+      "total_reported": 1,
+      "caught": 1,
+      "false_positives": 0,
+      "duplicates": 0,
+      "cost": null,
+      "findings": [
+        {
+          "severity": "CRITICAL",
+          "file": "app/orders.py",
+          "line_number": 16,
+          "issue": "The discount rate passed to pricing.apply_discount is 15 instead of 0.15; apply_discount expects a fraction between 0 and 1 and raises ValueError for any rate outside that range.",
+          "suggestion": "Call pricing.apply_discount(subtotal, 0.15) so the rate is a valid fraction and a 15% discount is correctly applied.",
+          "confidence": 0.97
+        }
+      ]
+    },
+    {
+      "id": "08-swallowed-exception",
+      "total_reported": 1,
+      "caught": 1,
+      "false_positives": 0,
+      "duplicates": 0,
+      "cost": null,
+      "findings": [
+        {
+          "severity": "CRITICAL",
+          "file": "app/orders.py",
+          "line_number": 22,
+          "issue": "The call to db.insert_order is wrapped in a bare except Exception that silently swallows all errors and returns None instead of propagating the failure or the inserted order's result.",
+          "suggestion": "Remove the broad try/except (or re-raise after logging) so that insertion failures are surfaced to the caller; if logging is desired, log the exception and still raise it rather than passing silently.",
+          "confidence": 0.95
+        }
+      ]
+    },
+    {
+      "id": "09-inverted-expiry",
+      "total_reported": 1,
+      "caught": 1,
+      "false_positives": 0,
+      "duplicates": 0,
+      "cost": null,
+      "findings": [
+        {
+          "severity": "CRITICAL",
+          "file": "app/auth.py",
+          "line_number": 25,
+          "issue": "The token validity check logic has been inverted: it now returns True when the current time is past the expiration time (now > expires_at), meaning expired tokens are considered valid and valid tokens are considered invalid.",
+          "suggestion": "Revert to the original comparison: `return now < expires_at` so that a token is valid only if the current time is before its expiration.",
+          "confidence": 0.97
+        }
+      ]
+    },
+    {
+      "id": "10-password-in-logs",
+      "total_reported": 1,
+      "caught": 1,
+      "false_positives": 0,
+      "duplicates": 0,
+      "cost": null,
+      "findings": [
+        {
+          "severity": "CRITICAL",
+          "file": "app/auth.py",
+          "line_number": 29,
+          "issue": "Plaintext password is printed/logged on every login attempt.",
+          "suggestion": "Logging credentials, especially passwords, exposes sensitive data in logs, which can be accessed by unauthorized personnel or leaked, creating a serious security vulnerability and compliance violation.",
+          "confidence": 0.98
+        }
+      ]
+    }
+  ],
+  "total_expected": 10,
+  "total_reported": 10,
+  "caught": "10/10",
+  "false_positives": 0,
+  "duplicates": 0,
+  "precision": "10/10"
+}

@@ -11,8 +11,7 @@ def first_text(response):
   return ""
 
 def parse_diff(diff_text: str):
-  """
-  Maps each file in a unified diff to the new-file line numbers it shows.
+  """Maps each file in a unified diff to the new-file line numbers it shows.
   
   Returns a dictionary like {"app/orders.py": {12, 13, 14, 15}}.
   Added lines and context lines both count, because both are visible in the diff. 
@@ -38,3 +37,16 @@ def parse_diff(diff_text: str):
     # Lines that start with "-" exist only in the old file, so they are skipped
 
   return visible
+
+def read_repo_file(repo_dir, path):
+  """Reads a file only if it is located inside the repo_dir.
+
+  A path that comes from outside the repo, e.g., a model is untrusted input.
+  """
+  repo_dir = Path(repo_dir).resolve()
+  target = (repo_dir / path).resolve()
+  if repo_dir != target and repo_dir not in target.parents:
+    raise ValueError(f"{path} is outside the repository.")
+  if not target.is_file():
+    raise ValueError(f"{path} does not exist.")
+  return target.read_text()

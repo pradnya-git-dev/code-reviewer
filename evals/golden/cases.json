@@ -65,7 +65,7 @@
     "expected": [
       {
         "file": "app/pricing.py",
-        "line_number": 22,
+        "line_number": 25,
         "severity": "major",
         "issue": "An empty list now divides by zero."
       }

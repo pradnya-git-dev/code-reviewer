@@ -32,38 +32,50 @@ Edit `.env` and add your Anthropic API key:
 ANTHROPIC_API_KEY=your_api_key_here
 ```
 
-**3. Run a review**
+**3. Run a review** *(commands reflect the latest reviewer; see [progress log](#progress-log-with-evals) for what changed at each version)*
 
 Pass a diff file as an argument:
 
 ```bash
-uv run python src/code_reviewer/review.py path/to/your.diff
+uv run python src/code_reviewer/reviewer.py path/to/your.diff
 ```
 
 To review a demo diff:
 
 ```bash
-uv run python src/code_reviewer/review.py demos/diffs/day01.diff
+uv run python src/code_reviewer/reviewer.py demos/diffs/day01.diff
 ```
 
 To review your current git changes:
 
 ```bash
 git diff > changes.diff
-uv run python src/code_reviewer/review.py changes.diff
+uv run python src/code_reviewer/reviewer.py changes.diff
+```
+
+To point the reviewer at a specific repo directory (used for tool calls that read full files):
+
+```bash
+uv run python src/code_reviewer/reviewer.py changes.diff --repo path/to/repo
 ```
 
 Findings are printed to stdout and written to `review-output-<timestamp>.json` in the project root.
 
 **4. Run the eval**
 
-Runs the golden eval suite against 10 seeded diffs and prints a score summary:
+Runs the golden eval suite against 10 seeded diffs and prints a score summary. By default runs only the latest reviewer:
 
 ```bash
 uv run python evals/run_golden.py
 ```
 
-Results are written to `evals/results/review-output-<timestamp>.json`.
+To run all registered reviewers:
+
+```bash
+uv run python evals/run_golden.py --all
+```
+
+Results are written to `evals/results/review-output-<reviewer>-<timestamp>.json`.
 
 ## Eval metrics
 
@@ -78,9 +90,10 @@ The golden eval suite contains 10 diffs, each with exactly one seeded bug. The r
 
 ## Progress log with evals
 
-| Tag | Changes | `caught` (x/y) | `false_positives` | `duplicates` | `precision` | `total_reported` | `total_expected` | Notes |
+| Tag | Changes | `total_expected` | `total_reported` | `caught` (x/y) | `false_positives` | `duplicates` | `precision` | Notes |
 |---|---|---|---|---|---|---|---|---|
-| [v0.6.0](https://github.com/pradnya-git-dev/code-reviewer/releases/tag/v0.6.0) | Added golden eval suite (`evals/`) with 10 seeded diffs across common bug categories and a scoring script (`evals/run_golden.py`); added `sample_app/` as the target application for evals; refactored `src/helpers.py` and `src/review.py` into `src/code_reviewer/` package | 9/10 | 0 | 1 | 9/9 | 10 | 10 | [report](evals/results/review-output-20261031-164156.json). <br><br> Missed `07-cross-file-percent`: caller passes `15` where `apply_discount` expects a fraction - Requires cross-file reasoning, not unexpected from the rudimentary reviewer implemented at this point. |
+| [v0.7.0](https://github.com/pradnya-git-dev/code-reviewer/releases/tag/v0.7.0) | Added tool-use reviewer (`reviewer.py`) with a `get_file` tool for reading full files; refactored `evals/run_golden.py` to support a reviewer registry with `--all` flag; corrected eval ground truth for `06-divide-by-zero` expected line | 10 | 10 | 10/10 | 0 | 0 | 10/10 | [report](evals/results/review-output-v1-20261101-162402.json). <br><br> Previously missed `07-cross-file-percent` is now caught: the `get_file` tool lets the reviewer read `pricing.py` to confirm `apply_discount` expects a fraction. <br><br> Ground truth correction: `06-divide-by-zero` expected line updated from 22 to 25. The original entry pointed to the deleted guard clause (no longer present in the new file); the correct line is where the `ZeroDivisionError` manifests at runtime. All reports regenerated against the corrected ground truth to keep results comparable. |
+| [v0.6.0](https://github.com/pradnya-git-dev/code-reviewer/releases/tag/v0.6.0) | Added golden eval suite (`evals/`) with 10 seeded diffs across common bug categories and a scoring script (`evals/run_golden.py`); added `sample_app/` as the target application for evals; refactored `src/helpers.py` and `src/review.py` into `src/code_reviewer/` package | 10 | 11 | 8/10 | 1 | 2 | 8/9 | [report](evals/results/review-output-v0-20261101-162402.json). <br><br> Missed `06-divide-by-zero`: reported the removed guard line instead of the divide line. Missed `07-cross-file-percent`: requires cross-file reasoning. <br><br> The 2 duplicates (`08`, `10`) are distinct findings about the same location, not true duplicates — the current scoring rule does not distinguish between the two. See [#1](https://github.com/pradnya-git-dev/code-reviewer/issues/1). |
 | [v0.5.0](https://github.com/pradnya-git-dev/code-reviewer/releases/tag/v0.5.0) | Fake Claude setup for testing without incurring live API usage charges | — | — | — | — | — | — | — |
 | [v0.4.0](https://github.com/pradnya-git-dev/code-reviewer/releases/tag/v0.4.0) | Improve output quality: Confidence score [0.0, 1.0] for each finding, parse input diff programmatically and validate the AI findings to filter out invalid/hallucinated files/line numbers | — | — | — | — | — | — | — |
 | [v0.3.0](https://github.com/pradnya-git-dev/code-reviewer/releases/tag/v0.3.0) | Enhance the system prompt for the code reviewer: `prompts/system.md` | — | — | — | — | — | — | — |

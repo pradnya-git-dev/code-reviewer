@@ -1,0 +1,197 @@
+{
+  "cases": [
+    {
+      "id": "01-sql-injection",
+      "total_reported": 1,
+      "caught": 1,
+      "false_positives": 0,
+      "duplicates": 0,
+      "cost": null,
+      "findings": [
+        {
+          "severity": "CRITICAL",
+          "file": "app/db.py",
+          "line_number": 20,
+          "issue": "The query is built using an f-string that directly interpolates the user-supplied `email` value into the SQL statement instead of using a parameterized query.",
+          "suggestion": "Revert to using a parameterized query: `query = \"SELECT * FROM users WHERE email = ?\"` and call `conn.execute(query, (email,))`.",
+          "confidence": 0.98
+        }
+      ]
+    },
+    {
+      "id": "02-pagination-off-by-one",
+      "total_reported": 1,
+      "caught": 1,
+      "false_positives": 0,
+      "duplicates": 0,
+      "cost": null,
+      "findings": [
+        {
+          "severity": "MAJOR",
+          "file": "app/db.py",
+          "line_number": 39,
+          "issue": "The offset calculation was changed from (page - 1) * page_size to page * page_size, which breaks pagination by skipping the first page of results entirely.",
+          "suggestion": "Revert to the original calculation: offset = (page - 1) * page_size, assuming page is 1-indexed.",
+          "confidence": 0.95
+        }
+      ]
+    },
+    {
+      "id": "03-unhandled-none",
+      "total_reported": 1,
+      "caught": 1,
+      "false_positives": 0,
+      "duplicates": 0,
+      "cost": null,
+      "findings": [
+        {
+          "severity": "MAJOR",
+          "file": "app/orders.py",
+          "line_number": 27,
+          "issue": "The None check for a missing order was removed, so get_order_status will raise an unhandled TypeError ('NoneType' object is not subscriptable) instead of a meaningful OrderNotFound exception when the order doesn't exist.",
+          "suggestion": "Restore the None check and raise OrderNotFound(f\"order {order_id} does not exist\") before accessing order[\"status\"], or handle the missing-order case upstream as callers may depend on that exception type.",
+          "confidence": 0.92
+        }
+      ]
+    },
+    {
+      "id": "04-hardcoded-secret",
+      "total_reported": 1,
+      "caught": 1,
+      "false_positives": 0,
+      "duplicates": 0,
+      "cost": null,
+      "findings": [
+        {
+          "severity": "CRITICAL",
+          "file": "app/auth.py",
+          "line_number": 9,
+          "issue": "The signing secret is hardcoded directly in source code instead of being read from an environment variable.",
+          "suggestion": "Revert to reading SECRET from os.environ.get('SHOP_SECRET', ...) or another secrets manager, and ensure the actual secret value is never committed to version control (rotate it immediately since it's now exposed in history).",
+          "confidence": 0.98
+        }
+      ]
+    },
+    {
+      "id": "05-mutable-default",
+      "total_reported": 1,
+      "caught": 1,
+      "false_positives": 0,
+      "duplicates": 0,
+      "cost": null,
+      "findings": [
+        {
+          "severity": "MAJOR",
+          "file": "app/orders.py",
+          "line_number": 18,
+          "issue": "Using a mutable default argument (items=[]) for the items parameter.",
+          "suggestion": "Use items=None as default and initialize items = [] inside the function body if items is None, to avoid shared mutable state across calls.",
+          "confidence": 0.9
+        }
+      ]
+    },
+    {
+      "id": "06-divide-by-zero",
+      "total_reported": 1,
+      "caught": 0,
+      "false_positives": 1,
+      "duplicates": 0,
+      "cost": null,
+      "findings": [
+        {
+          "severity": "MAJOR",
+          "file": "app/pricing.py",
+          "line_number": 22,
+          "issue": "The function no longer guards against an empty 'items' list before dividing total by its length.",
+          "suggestion": "Re-add a check at the start of the function: if not items: return 0.0, to prevent a ZeroDivisionError when items is empty.",
+          "confidence": 0.9
+        }
+      ]
+    },
+    {
+      "id": "07-cross-file-percent",
+      "total_reported": 0,
+      "caught": 0,
+      "false_positives": 0,
+      "duplicates": 0,
+      "cost": null,
+      "findings": []
+    },
+    {
+      "id": "08-swallowed-exception",
+      "total_reported": 2,
+      "caught": 1,
+      "false_positives": 0,
+      "duplicates": 1,
+      "cost": null,
+      "findings": [
+        {
+          "severity": "CRITICAL",
+          "file": "app/orders.py",
+          "line_number": 22,
+          "issue": "The try/except block catches all exceptions from db.insert_order and silently swallows them, returning None instead of propagating the error or the result.",
+          "suggestion": "Why it matters: If the database insert fails (e.g., connection error, constraint violation), the function silently returns None, giving the caller no indication that the order was not created. This can lead to data loss or inconsistent application state, since calling code may assume the order succeeded.",
+          "confidence": 0.97
+        },
+        {
+          "severity": "MAJOR",
+          "file": "app/orders.py",
+          "line_number": 22,
+          "issue": "Bare except Exception with 'pass' hides the original error details, making debugging and monitoring impossible.",
+          "suggestion": "Remove the try/except or replace it with proper error handling: log the exception, and either re-raise it or return a well-defined error value/result that the caller can check.",
+          "confidence": 0.9
+        }
+      ]
+    },
+    {
+      "id": "09-inverted-expiry",
+      "total_reported": 1,
+      "caught": 1,
+      "false_positives": 0,
+      "duplicates": 0,
+      "cost": null,
+      "findings": [
+        {
+          "severity": "CRITICAL",
+          "file": "app/auth.py",
+          "line_number": 25,
+          "issue": "The comparison logic in token_is_valid was inverted: it now returns True when the current time is past the expiration time, meaning expired tokens are considered valid and valid tokens are considered expired.",
+          "suggestion": "Revert to 'return now < expires_at' so tokens are valid only before their expiration time.",
+          "confidence": 0.97
+        }
+      ]
+    },
+    {
+      "id": "10-password-in-logs",
+      "total_reported": 2,
+      "caught": 1,
+      "false_positives": 0,
+      "duplicates": 1,
+      "cost": null,
+      "findings": [
+        {
+          "severity": "CRITICAL",
+          "file": "app/auth.py",
+          "line_number": 29,
+          "issue": "The user's plaintext password is logged via print() alongside their email.",
+          "suggestion": "Sensitive credentials are exposed in logs/stdout, which can be captured by log aggregators, console history, or monitoring tools, creating a serious security and compliance risk (e.g., credential leakage, GDPR/PCI violations).",
+          "confidence": 0.98
+        },
+        {
+          "severity": "CRITICAL",
+          "file": "app/auth.py",
+          "line_number": 29,
+          "issue": "Debug print statement left in production authentication code.",
+          "suggestion": "Remove the print statement entirely, or replace it with a properly scrubbed log entry that never includes the password (e.g., log only the email and outcome, using a real logging framework with appropriate log levels).",
+          "confidence": 0.95
+        }
+      ]
+    }
+  ],
+  "total_expected": 10,
+  "total_reported": 11,
+  "caught": "8/10",
+  "false_positives": 1,
+  "duplicates": 2,
+  "precision": "8/9"
+}
