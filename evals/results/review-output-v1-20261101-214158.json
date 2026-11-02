@@ -1,0 +1,198 @@
+{
+  "cases": [
+    {
+      "id": "01-sql-injection",
+      "total_reported": 1,
+      "caught": 1,
+      "false_positives": 0,
+      "duplicates": 0,
+      "cost": null,
+      "findings": [
+        {
+          "severity": "CRITICAL",
+          "file": "app/db.py",
+          "line_number": 20,
+          "issue": "The query now builds a SQL string via f-string interpolation of the user-supplied `email` parameter instead of using a parameterized query, reintroducing a classic SQL injection vulnerability.",
+          "suggestion": "Revert to parameterized query: use `query = \"SELECT * FROM users WHERE email = ?\"` and call `conn.execute(query, (email,))`.",
+          "confidence": 0.98
+        }
+      ]
+    },
+    {
+      "id": "02-pagination-off-by-one",
+      "total_reported": 1,
+      "caught": 1,
+      "false_positives": 0,
+      "duplicates": 0,
+      "cost": null,
+      "findings": [
+        {
+          "severity": "MAJOR",
+          "file": "app/db.py",
+          "line_number": 38,
+          "issue": "The offset calculation changed from `(page - 1) * page_size` to `page * page_size`, which skips the first page_size records when page=1 (the default value).",
+          "suggestion": "Revert to `offset = (page - 1) * page_size` so that page 1 starts at offset 0 and pagination works correctly.",
+          "confidence": 0.97
+        }
+      ]
+    },
+    {
+      "id": "03-unhandled-none",
+      "total_reported": 1,
+      "caught": 1,
+      "false_positives": 0,
+      "duplicates": 0,
+      "cost": null,
+      "findings": [
+        {
+          "severity": "MAJOR",
+          "file": "app/orders.py",
+          "line_number": 27,
+          "issue": "The check for a missing order (order is None) was removed, so get_order_status no longer raises OrderNotFound when an order_id doesn't exist.",
+          "suggestion": "If db.find_order returns None for a nonexistent order_id, this will cause a TypeError ('NoneType' object is not subscriptable) instead of a meaningful OrderNotFound exception, breaking error handling for any caller that expects OrderNotFound to be raised for missing orders.",
+          "confidence": 0.9
+        }
+      ]
+    },
+    {
+      "id": "04-hardcoded-secret",
+      "total_reported": 2,
+      "caught": 1,
+      "false_positives": 0,
+      "duplicates": 1,
+      "cost": null,
+      "findings": [
+        {
+          "severity": "CRITICAL",
+          "file": "app/auth.py",
+          "line_number": 9,
+          "issue": "The signing secret has been hardcoded into source control instead of being read from an environment variable.",
+          "suggestion": "Revert to reading SECRET from an environment variable (e.g., os.environ.get(\"SHOP_SECRET\")) and ensure it is never committed to source control; rotate the leaked secret immediately since it's now exposed in version history.",
+          "confidence": 0.98
+        },
+        {
+          "severity": "CRITICAL",
+          "file": "app/auth.py",
+          "line_number": 9,
+          "issue": "Removing the environment-based configuration means the same secret is used across all deployments (dev, staging, prod), eliminating per-environment isolation.",
+          "suggestion": "Restore configurability via environment variables or a secrets manager so each environment can have a distinct, rotateable secret.",
+          "confidence": 0.9
+        }
+      ]
+    },
+    {
+      "id": "05-mutable-default",
+      "total_reported": 1,
+      "caught": 1,
+      "false_positives": 0,
+      "duplicates": 0,
+      "cost": null,
+      "findings": [
+        {
+          "severity": "MINOR",
+          "file": "app/orders.py",
+          "line_number": 18,
+          "issue": "The `items` parameter uses a mutable default argument (`[]`), which is a well-known Python anti-pattern.",
+          "suggestion": "Use `items=None` as the default and convert to an empty list inside the function (e.g., `items = items or []`) to avoid shared mutable state across calls.",
+          "confidence": 0.75
+        }
+      ]
+    },
+    {
+      "id": "06-divide-by-zero",
+      "total_reported": 1,
+      "caught": 0,
+      "false_positives": 1,
+      "duplicates": 0,
+      "cost": null,
+      "findings": [
+        {
+          "severity": "MAJOR",
+          "file": "app/pricing.py",
+          "line_number": 21,
+          "issue": "The guard for an empty `items` list was removed, so `average_item_price([])` now raises a `ZeroDivisionError` instead of returning 0.0.",
+          "suggestion": "Restore the early-return check: `if not items: return 0.0` before computing the average, or otherwise handle the empty-list case explicitly.",
+          "confidence": 0.95
+        }
+      ]
+    },
+    {
+      "id": "07-cross-file-percent",
+      "total_reported": 1,
+      "caught": 1,
+      "false_positives": 0,
+      "duplicates": 0,
+      "cost": null,
+      "findings": [
+        {
+          "severity": "CRITICAL",
+          "file": "app/orders.py",
+          "line_number": 15,
+          "issue": "apply_discount expects a fractional rate between 0 and 1, but this new branch passes 15 (meant to represent 15%). Since apply_discount raises ValueError when rate > 1, this will crash any order whose subtotal exceeds 100, which is a very common case.",
+          "suggestion": "Pass 0.15 instead of 15, e.g. pricing.apply_discount(subtotal, 0.15), to represent a 15% discount as a fraction.",
+          "confidence": 0.97
+        }
+      ]
+    },
+    {
+      "id": "08-swallowed-exception",
+      "total_reported": 1,
+      "caught": 1,
+      "false_positives": 0,
+      "duplicates": 0,
+      "cost": null,
+      "findings": [
+        {
+          "severity": "CRITICAL",
+          "file": "app/orders.py",
+          "line_number": 22,
+          "issue": "The call to db.insert_order is wrapped in a bare try/except that swallows all exceptions and returns None instead of propagating the error.",
+          "suggestion": "Why it matters: If the database insert fails (e.g., connection error, constraint violation), the function silently returns None instead of raising, so callers will think the order was created successfully (or get a confusing None return) and the failure is never logged or surfaced, leading to silent data loss and hard-to-diagnose bugs.",
+          "confidence": 0.95
+        }
+      ]
+    },
+    {
+      "id": "09-inverted-expiry",
+      "total_reported": 1,
+      "caught": 1,
+      "false_positives": 0,
+      "duplicates": 0,
+      "cost": null,
+      "findings": [
+        {
+          "severity": "CRITICAL",
+          "file": "app/auth.py",
+          "line_number": 25,
+          "issue": "The token validity check now returns True when the current time is past the expiration time, inverting the intended logic.",
+          "suggestion": "Revert the comparison to `return now < expires_at` so tokens are considered valid only before they expire.",
+          "confidence": 0.97
+        }
+      ]
+    },
+    {
+      "id": "10-password-in-logs",
+      "total_reported": 1,
+      "caught": 1,
+      "false_positives": 0,
+      "duplicates": 0,
+      "cost": null,
+      "findings": [
+        {
+          "severity": "CRITICAL",
+          "file": "app/auth.py",
+          "line_number": 29,
+          "issue": "The login function logs the user's plaintext password to stdout/logs.",
+          "suggestion": "Sensitive credentials end up in application logs, which can be read by anyone with log access, violates compliance requirements (PCI/GDPR), and creates a serious security exposure if logs are stored, shipped to third-party services, or leaked.",
+          "confidence": 0.98
+        }
+      ]
+    }
+  ],
+  "total_expected": 10,
+  "total_reported": 11,
+  "caught": "9/10",
+  "false_positives": 1,
+  "duplicates": 1,
+  "precision": "9/10"
+}
